@@ -1,0 +1,5 @@
+model,daytime_ap50,nighttime_ap50,overall_ap50
+RGB-only RT-DETR-R18,81.2,66.4,75.1
+Paired RT-DETR + Concat,80.4,70.1,76.2
+Proposed (standard gate r_l),87.3,80.2,84.4
+"Proposed (floored gate max(r_l, 0.35))",86.9,81.6,84.7

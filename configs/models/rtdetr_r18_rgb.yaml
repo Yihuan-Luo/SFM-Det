@@ -1,0 +1,31 @@
+name: rtdetr_r18_rgb
+backbone:
+  arch: resnet18
+  pretrained: true
+  proj_dim: 256
+  strides: [8, 16, 32]
+  rgb_only: true
+msm:
+  enabled: false
+faca:
+  enabled: false
+ccff:
+  enabled: false
+decoder:
+  decoder_type: rtdetr_deformable
+  num_queries: 300
+  num_layers: 6
+  hidden_dim: 256
+  num_heads: 8
+  ffn_dim: 1024
+  num_classes: 5
+loss:
+  enable_align: false
+  enable_freq: false
+  enable_rel: false
+train:
+  input_width: 640
+  input_height: 512
+  epochs: 50
+  batch_size: 16
+  seeds: [42, 123, 3407]

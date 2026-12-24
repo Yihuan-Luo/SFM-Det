@@ -1,0 +1,116 @@
+name: align_non_detached_r
+backbone:
+  arch: mobile_mamba
+  pretrained: true
+  ir_init_from_rgb_mean: true
+  out_channels:
+  - 128
+  - 256
+  - 512
+  proj_dim: 256
+  strides:
+  - 8
+  - 16
+  - 32
+  rgb_only: false
+msm:
+  enabled: true
+  variant: multi_scale
+  num_branches: 4
+  scale_factors:
+  - 1.0
+  - 0.5
+  - 0.25
+  - 0.125
+  d_state: 16
+  channels: 256
+faca:
+  enabled: true
+  fusion_mode: full
+  descriptor_type: dct
+  num_dct_bases: 9
+  dct_low_freqs:
+  - - 0
+    - 0
+  - - 0
+    - 1
+  - - 1
+    - 0
+  - - 1
+    - 1
+  dct_high_freqs:
+  - - 0
+    - 2
+  - - 2
+    - 0
+  - - 1
+    - 2
+  - - 2
+    - 1
+  - - 2
+    - 2
+  max_offset_cells: 4.0
+  lambda_vis: 0.5
+  lambda_ir: 0.5
+  kv_pool_stride: 4
+  gate_floor: null
+ccff:
+  enabled: true
+  channels: 256
+decoder:
+  decoder_type: separable_dynamic
+  num_queries: 300
+  num_layers: 6
+  hidden_dim: 256
+  num_heads: 8
+  ffn_dim: 1024
+  window_size: 7
+  num_classes: 5
+loss:
+  focal_gamma: 2.0
+  focal_alpha: 0.25
+  lambda_cls: 2.0
+  lambda_l1: 5.0
+  lambda_giou: 2.0
+  aux_decoder_weight: 1.0
+  enable_align: true
+  align_scope: foreground
+  detach_reliability: false
+  uniform_align_weight: false
+  lambda_align_max: 0.5
+  align_warmup_epochs: 5
+  align_ramp_end_epoch: 15
+  huber_delta: 0.1
+  align_eps: 1.0e-06
+  enable_freq: true
+  lambda_freq_max: 0.2
+  freq_warmup_epochs: 5
+  freq_ramp_end_epoch: 15
+  lambda_div: 0.5
+  freq_margin: 0.25
+  enable_rel: true
+  lambda_rel: 0.25
+train:
+  input_width: 640
+  input_height: 512
+  epochs: 50
+  batch_size: 16
+  optimizer: adamw
+  lr_fusion_decoder: 0.0001
+  lr_backbone: 1.0e-05
+  weight_decay: 0.0001
+  lr_schedule: cosine
+  warmup_epochs: 3
+  min_lr: 1.0e-06
+  hflip_prob: 0.5
+  scale_jitter:
+  - 0.8
+  - 1.2
+  rgb_photometric_jitter: true
+  modality_dropout: 0.0
+  seeds:
+  - 42
+  - 123
+  - 3407
+  val_metric: AP50:95
+  amp_fp16: true

@@ -1,0 +1,41 @@
+name: paired_rtdetr_concat
+backbone:
+  arch: mobile_mamba
+  pretrained: true
+  ir_init_from_rgb_mean: true
+  out_channels: [128, 256, 512]
+  proj_dim: 256
+  strides: [8, 16, 32]
+  rgb_only: false
+msm:
+  enabled: false
+faca:
+  enabled: false
+  fusion_mode: concat
+ccff:
+  enabled: false
+decoder:
+  decoder_type: rtdetr_deformable
+  num_queries: 300
+  num_layers: 6
+  hidden_dim: 256
+  num_heads: 8
+  ffn_dim: 1024
+  num_classes: 5
+loss:
+  enable_align: false
+  enable_freq: false
+  enable_rel: false
+train:
+  input_width: 640
+  input_height: 512
+  epochs: 50
+  batch_size: 16
+  optimizer: adamw
+  lr_fusion_decoder: 1.0e-4
+  lr_backbone: 1.0e-5
+  weight_decay: 1.0e-4
+  lr_schedule: cosine
+  warmup_epochs: 3
+  min_lr: 1.0e-6
+  seeds: [42, 123, 3407]
