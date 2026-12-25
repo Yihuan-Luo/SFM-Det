@@ -4,10 +4,16 @@ num_classes: 9
 names: [car, pickup, camping_car, truck, other, tractor, boat, van, plane]
 native_labels: OBB
 eval_box_format: AABB
-layout: flat            # images_rgb/, images_ir/, labels/ without split sub-folders
 num_folds: 10
-fold_train_list: folds/fold{fold:02d}.txt
-fold_test_list: folds/fold{fold:02d}test.txt
-inner_val_ratio: 0.10   # validation subset carved from each fold's training list
+folds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+splits:
+  train: fold1/train
+  val: fold1/val
+  test: fold1/test
+fold_template:
+  train: fold{fold}/train
+  val: fold{fold}/val
+  test: fold{fold}/test
 aggregation: unweighted_fold_mean
+inner_val_ratio: 0.10
 download_url: https://downloads.greyc.fr/vedai/

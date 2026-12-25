@@ -2,21 +2,10 @@
 
 from __future__ import annotations
 
-import math
 from typing import Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-
-
-_PRIOR_BIAS = -math.log((1.0 - 0.01) / 0.01)  # focal-loss prior: initial foreground probability 0.01
-
-
-def _init_cls_heads(*heads: nn.Module) -> None:
-    for head in heads:
-        for m in head.modules() if not isinstance(head, nn.Linear) else [head]:
-            if isinstance(m, nn.Linear):
-                nn.init.constant_(m.bias, _PRIOR_BIAS)
 
 
 def _inverse_sigmoid(x: torch.Tensor, eps: float = 1e-5) -> torch.Tensor:
@@ -64,8 +53,8 @@ class SepDynamicDecoderLayer(nn.Module):
         self.window_size = window_size
         self.kw = window_size * window_size
 
-        # Dynamic depthwise spatial kernel k_i^d and pointwise projection k_i^p
-        self.dw_kernel_gen = nn.Linear(hidden_dim, hidden_dim * self.kw)
+        # Separable dynamic spatial kernel k_i^d (K_w) and pointwise channel projection k_i^p (C)
+        self.dw_kernel_gen = nn.Linear(hidden_dim, self.kw)
         self.pw_kernel_gen = nn.Linear(hidden_dim, hidden_dim)
         self.scale_weights = nn.Linear(hidden_dim, 3)
 
@@ -94,8 +83,8 @@ class SepDynamicDecoderLayer(nn.Module):
         bsz, num_q, dim = queries.shape
         alpha = torch.softmax(self.scale_weights(queries), dim=-1)  # (B, N_q, 3)
 
-        # Dynamic depthwise spatial weights (B, N_q, C, K_w) and pointwise gate (B, N_q, C)
-        k_d = self.dw_kernel_gen(queries).reshape(bsz, num_q, dim, self.kw)
+        # Separable spatial kernel (B, N_q, 1, K_w) and channel projection (B, N_q, C)
+        k_d = torch.softmax(self.dw_kernel_gen(queries), dim=-1).unsqueeze(2)
         k_p = self.pw_kernel_gen(queries)
 
         context = torch.zeros_like(queries)
@@ -155,7 +144,6 @@ class SepDynamicDecoder(nn.Module):
                 for _ in range(num_layers)
             ]
         )
-        _init_cls_heads(self.enc_score_head, *self.cls_heads)
 
     def _select_top_queries(self, pyramid: List[torch.Tensor]) -> Tuple[torch.Tensor, torch.Tensor]:
         tokens = torch.cat([f.flatten(2).transpose(1, 2) for f in pyramid], dim=1)  # (B, S, C)
@@ -241,7 +229,6 @@ class RTDETRDeformableDecoder(nn.Module):
                 for _ in range(num_layers)
             ]
         )
-        _init_cls_heads(self.enc_score_head, *self.cls_heads)
 
     def forward(self, pyramid_dict: Dict[int, torch.Tensor]) -> Dict[str, object]:
         pyramid = [pyramid_dict[3], pyramid_dict[4], pyramid_dict[5]]

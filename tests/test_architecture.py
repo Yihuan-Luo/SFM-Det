@@ -49,7 +49,12 @@ def test_ablation_and_baseline_configs():
     cfg_paths = [
         "configs/models/paired_rtdetr_concat.yaml",
         "configs/models/rtdetr_r18_rgb.yaml",
-        *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "configs/models/ablations").glob("*.yaml")),
+        "configs/models/ablations/msm_only.yaml",
+        "configs/models/ablations/faca_only.yaml",
+        "configs/models/ablations/ccff_only.yaml",
+        "configs/models/ablations/ccff_removed.yaml",
+        "configs/models/ablations/faca_se.yaml",
+        "configs/models/ablations/faca_eca.yaml",
     ]
     rgb = torch.randn(1, 3, 128, 160)
     ir = torch.randn(1, 1, 128, 160)

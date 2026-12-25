@@ -30,7 +30,7 @@ class SFMDetector(nn.Module):
 
         # 1. Backbone
         if self.rgb_only:
-            self.backbone = ResNet18RGBBackbone(proj_dim=c_dim)
+            self.backbone = ResNet18RGBBackbone(proj_dim=c_dim, pretrained=cfg.backbone.pretrained)
         else:
             self.backbone = DualMobileMambaBackbone(
                 stage_channels=cfg.backbone.out_channels,

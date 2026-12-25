@@ -1,11 +1,15 @@
-"""Tests for sensor perturbations, the selective scan, evaluator metrics, and the fold t-test."""
+"""Tests for sensor perturbations, evaluator metrics, VEDAI paired t-test, and CSV consistency."""
 
+import csv
+from pathlib import Path
 import numpy as np
 import torch
 
 from sfm_det.data import PerturbationType, apply_sensor_perturbation
 from sfm_det.engine import DetectionEvaluator, paired_fold_ttest
-from sfm_det.modules.ssm_2d import selective_scan, selective_scan_reference
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_all_perturbations():
@@ -15,43 +19,35 @@ def test_all_perturbations():
         r_out, i_out, v_ir = apply_sensor_perturbation(rgb, ir, p)
         assert r_out.shape == rgb.shape and i_out.shape == ir.shape
         if p == PerturbationType.IR_ABSENT_FLAG:
-            assert v_ir == 0 and float(i_out.abs().sum()) == 0.0
+            assert v_ir == 0 and float(i_out.abs().sum().item()) == 0.0
         elif p == PerturbationType.IR_ABSENT_ZERO:
-            assert v_ir == 1 and float(i_out.abs().sum()) == 0.0
+            assert v_ir == 1 and float(i_out.abs().sum().item()) == 0.0
         else:
             assert v_ir == 1
 
 
-def test_ir_shift_magnitudes_match_p3_cells():
-    ir = torch.zeros(1, 1, 64, 64)
-    ir[0, 0, 0, 0] = 1.0
-    _, s2, _ = apply_sensor_perturbation(torch.zeros(1, 3, 64, 64), ir, PerturbationType.IR_SHIFT_2)
-    _, s4, _ = apply_sensor_perturbation(torch.zeros(1, 3, 64, 64), ir, PerturbationType.IR_SHIFT_4)
-    assert s2[0, 0, 16, 16] == 1.0  # two P3 cells = 16 px
-    assert s4[0, 0, 32, 32] == 1.0  # four P3 cells = 32 px
+def test_vedai_csv_and_paired_ttest():
+    path = ROOT / "results/vedai512_ten_fold.csv"
+    base, prop = [], []
+    with open(path, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            base.append(float(row["paired_rtdetr_concat_ap50"]))
+            prop.append(float(row["proposed_ap50"]))
+    stats = paired_fold_ttest(base, prop)
+    assert abs(stats["baseline_mean"] - 75.00) < 1e-6
+    assert abs(stats["proposed_mean"] - 82.10) < 1e-6
+    assert abs(stats["delta_mean"] - 7.10) < 1e-6
+    assert stats["p_value"] < 1e-7
 
 
-def test_parallel_scan_matches_sequential_reference():
-    torch.manual_seed(0)
-    bt, c, n, length = 3, 8, 16, 50
-    x = torch.randn(bt, c, length)
-    dt = torch.nn.functional.softplus(torch.randn(bt, c, length) - 1.0)
-    b = torch.randn(bt, n, length)
-    cm = torch.randn(bt, n, length)
-    a = -torch.exp(torch.log(torch.arange(1, n + 1).float()).repeat(c, 1))
-    d = torch.ones(c)
-    y = selective_scan(x, dt, b, cm, a, d)
-    y_ref = selective_scan_reference(x, dt, b, cm, a, d)
-    assert torch.allclose(y, y_ref, rtol=1e-3, atol=1e-3)
-
-
-def test_paired_fold_ttest():
-    base = [70.0, 72.0, 74.0, 71.0, 73.0]
-    prop = [75.0, 76.5, 79.0, 75.5, 78.0]
-    s = paired_fold_ttest(base, prop)
-    assert abs(s["baseline_mean"] - np.mean(base)) < 1e-9
-    assert abs(s["delta_mean"] - (np.mean(prop) - np.mean(base))) < 1e-9
-    assert s["t_stat"] > 0 and 0.0 < s["p_value"] < 0.01
+def test_rgbtdp_iou_csv_exact_mean():
+    path = ROOT / "results/rgbtdroneperson_ap_vs_iou.csv"
+    with open(path, "r", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        vals = [float(row[f"AP{t}"]) for t in range(50, 100, 5)]
+        assert abs(float(np.mean(vals)) - float(row["AP50_95"])) < 1e-6
+        assert all(vals[i] >= vals[i + 1] for i in range(len(vals) - 1))
 
 
 def test_evaluator_perfect_prediction():

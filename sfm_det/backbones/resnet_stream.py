@@ -1,47 +1,31 @@
-"""ResNet-18 RGB-only backbone stream producing P3-P5 projected feature maps."""
+"""ResNet-18 RGB-only backbone stream with torchvision ImageNet-1K weight loading."""
 
 from __future__ import annotations
 
+import warnings
 from typing import Dict
 import torch
 import torch.nn as nn
-
-
-class BasicBlock(nn.Module):
-    def __init__(self, in_ch: int, out_ch: int, stride: int = 1) -> None:
-        super().__init__()
-        self.conv1 = nn.Conv2d(in_ch, out_ch, 3, stride=stride, padding=1, bias=False)
-        self.bn1 = nn.BatchNorm2d(out_ch)
-        self.relu = nn.ReLU(inplace=True)
-        self.conv2 = nn.Conv2d(out_ch, out_ch, 3, stride=1, padding=1, bias=False)
-        self.bn2 = nn.BatchNorm2d(out_ch)
-        self.shortcut = (
-            nn.Sequential(nn.Conv2d(in_ch, out_ch, 1, stride=stride, bias=False), nn.BatchNorm2d(out_ch))
-            if (stride != 1 or in_ch != out_ch)
-            else nn.Identity()
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        out = self.relu(self.bn1(self.conv1(x)))
-        out = self.bn2(self.conv2(out))
-        return self.relu(out + self.shortcut(x))
+from torchvision.models import ResNet18_Weights, resnet18
 
 
 class ResNet18RGBBackbone(nn.Module):
-    """Lightweight ResNet-18 stream for the RGB-only RT-DETR-R18 baseline."""
+    """ResNet-18 stream for the RGB-only RT-DETR-R18 baseline, supporting ImageNet-1K weights."""
 
-    def __init__(self, proj_dim: int = 256) -> None:
+    def __init__(self, proj_dim: int = 256, pretrained: bool = True) -> None:
         super().__init__()
-        self.stem = nn.Sequential(
-            nn.Conv2d(3, 64, 7, stride=2, padding=3, bias=False),
-            nn.BatchNorm2d(64),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(3, stride=2, padding=1),
-        )
-        self.layer1 = nn.Sequential(BasicBlock(64, 64, 1), BasicBlock(64, 64, 1))
-        self.layer2 = nn.Sequential(BasicBlock(64, 128, 2), BasicBlock(128, 128, 1))
-        self.layer3 = nn.Sequential(BasicBlock(128, 256, 2), BasicBlock(256, 256, 1))
-        self.layer4 = nn.Sequential(BasicBlock(256, 512, 2), BasicBlock(512, 512, 1))
+        weights = ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
+        try:
+            net = resnet18(weights=weights)
+        except Exception as exc:
+            warnings.warn(f"Could not load torchvision ImageNet-1K ResNet-18 weights ({exc}); falling back to random init.")
+            net = resnet18(weights=None)
+
+        self.stem = nn.Sequential(net.conv1, net.bn1, net.relu, net.maxpool)
+        self.layer1 = net.layer1
+        self.layer2 = net.layer2  # stride 8, 128 ch
+        self.layer3 = net.layer3  # stride 16, 256 ch
+        self.layer4 = net.layer4  # stride 32, 512 ch
 
         self.proj3 = nn.Sequential(nn.Conv2d(128, proj_dim, 1, bias=False), nn.BatchNorm2d(proj_dim))
         self.proj4 = nn.Sequential(nn.Conv2d(256, proj_dim, 1, bias=False), nn.BatchNorm2d(proj_dim))
