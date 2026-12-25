@@ -39,20 +39,41 @@ def main() -> None:
         model = build_detector(cfg)
         if args.synthetic:
             train_ds = SyntheticRGBIRDataset(num_samples=4, height=128, width=160, num_classes=cfg.decoder.num_classes)
+            val_ds = SyntheticRGBIRDataset(num_samples=2, height=128, width=160, num_classes=cfg.decoder.num_classes)
             test_ds = SyntheticRGBIRDataset(num_samples=4, height=128, width=160, num_classes=cfg.decoder.num_classes)
         else:
             t_tr = PairedAerialTransform(cfg.train.input_width, cfg.train.input_height, is_train=True)
             t_ev = PairedAerialTransform(cfg.train.input_width, cfg.train.input_height, is_train=False)
             train_split = ds_cfg["fold_template"]["train"].format(fold=fold)
+            val_split = ds_cfg["fold_template"]["val"].format(fold=fold)
             test_split = ds_cfg["fold_template"]["test"].format(fold=fold)
             train_ds = PairedRGBIRDataset(ds_cfg["root"], split=train_split, transform=t_tr)
+            val_ds = PairedRGBIRDataset(ds_cfg["root"], split=val_split, transform=t_ev)
             test_ds = PairedRGBIRDataset(ds_cfg["root"], split=test_split, transform=t_ev)
 
         tr_loader = DataLoader(train_ds, batch_size=cfg.train.batch_size, shuffle=True, collate_fn=paired_collate_fn)
+        val_loader = DataLoader(val_ds, batch_size=cfg.train.batch_size, shuffle=False, collate_fn=paired_collate_fn)
         te_loader = DataLoader(test_ds, batch_size=cfg.train.batch_size, shuffle=False, collate_fn=paired_collate_fn)
-        trainer = SFMTrainer(model, cfg, save_dir=Path(args.save_dir) / f"fold{fold}")
+        fold_dir = Path(args.save_dir) / f"fold{fold}"
+        trainer = SFMTrainer(model, cfg, save_dir=fold_dir)
+        best_val = -1.0
+        best_ckpt = fold_dir / "best.pt"
         for ep in range(1, cfg.train.epochs + 1):
             trainer.train_one_epoch(tr_loader, epoch=ep)
+            ev_val = DetectionEvaluator(cfg.decoder.num_classes)
+            model.eval()
+            with torch.inference_mode():
+                for rgb, ir, targets in val_loader:
+                    out = model(rgb.to(trainer.device), ir.to(trainer.device), v_ir=1)
+                    ev_val.update(out["pred_logits"], out["pred_boxes"], targets)
+            val_ap = ev_val.summarize()["AP50:95"]
+            if val_ap > best_val:
+                best_val = val_ap
+                trainer.save_checkpoint(best_ckpt, ep, best_val)
+
+        if best_ckpt.exists():
+            ckpt = torch.load(best_ckpt, map_location=trainer.device)
+            model.load_state_dict(ckpt["model_state_dict"])
 
         ev = DetectionEvaluator(cfg.decoder.num_classes)
         model.eval()

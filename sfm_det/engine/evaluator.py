@@ -15,11 +15,11 @@ IOU_THRESHOLDS: Tuple[float, ...] = tuple(round(0.50 + 0.05 * i, 2) for i in ran
 
 
 def _compute_ap_101(recalls: np.ndarray, precisions: np.ndarray) -> float:
-    """COCO 101-point interpolated average precision."""
-    if recalls.size == 0:
+    """COCO 101-point interpolated average precision (matches pycocotools)."""
+    if recalls.size == 0 or not np.any(precisions > 0.0):
         return 0.0
     mrec = np.concatenate(([0.0], recalls, [1.0]))
-    mpre = np.concatenate(([1.0], precisions, [0.0]))
+    mpre = np.concatenate(([0.0], precisions, [0.0]))
     for i in range(mpre.size - 1, 0, -1):
         mpre[i - 1] = max(mpre[i - 1], mpre[i])
     r_grid = np.linspace(0.0, 1.0, 101)
@@ -84,8 +84,10 @@ class DetectionEvaluator:
                     if g_boxes.shape[0] == 0:
                         all_tp.append(0.0)
                         continue
-                    best_iou, best_j = ious[i].max(dim=0)
-                    if best_iou >= iou_thr and not matched_gt[best_j]:
+                    # Mask already-matched ground truths before selecting best IoU (matches pycocotools)
+                    cand_ious = ious[i].masked_fill(matched_gt, -1.0)
+                    best_iou, best_j = cand_ious.max(dim=0)
+                    if best_iou >= iou_thr:
                         matched_gt[best_j] = True
                         all_tp.append(1.0)
                     else:

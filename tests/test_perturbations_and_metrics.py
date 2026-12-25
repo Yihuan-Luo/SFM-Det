@@ -59,3 +59,21 @@ def test_evaluator_perfect_prediction():
     res = ev.summarize()
     assert abs(res["AP50"] - 100.0) < 1e-4
     assert abs(res["AP50:95"] - 100.0) < 1e-4
+
+
+def test_evaluator_non_overlapping_and_adjacent_targets():
+    # Case 1: completely non-overlapping prediction must yield exactly 0.00% AP50
+    ev0 = DetectionEvaluator(num_classes=2)
+    gt = torch.tensor([[[0.15, 0.15, 0.10, 0.10]]])
+    pr = torch.tensor([[[0.85, 0.85, 0.10, 0.10]]])
+    logits = torch.tensor([[[-10.0, 10.0]]])
+    ev0.update(logits, pr, [{"boxes": gt[0], "labels": torch.tensor([1])}])
+    assert abs(ev0.summarize()["AP50"] - 0.0) < 1e-6
+
+    # Case 2: two adjacent overlapping GTs; second pred overlaps both and must match the unmatched GT -> 100.00%
+    ev2 = DetectionEvaluator(num_classes=2)
+    gt2 = torch.tensor([[[0.50, 0.50, 0.20, 0.20], [0.55, 0.50, 0.20, 0.20]]])
+    pr2 = torch.tensor([[[0.50, 0.50, 0.20, 0.20], [0.51, 0.50, 0.20, 0.20]]])
+    logits2 = torch.tensor([[[-10.0, 10.0], [-10.0, 8.0]]])
+    ev2.update(logits2, pr2, [{"boxes": gt2[0], "labels": torch.tensor([1, 1])}])
+    assert abs(ev2.summarize()["AP50"] - 100.0) < 1e-4
