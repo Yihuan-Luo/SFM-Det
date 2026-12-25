@@ -1,0 +1,11 @@
+dataset: RGBTDronePerson
+root: data/RGBTDronePerson
+num_classes: 3
+names: [person, rider, crowd]
+native_labels: AABB
+eval_box_format: AABB
+splits:
+  train: train_90   # 90% of official training partition
+  val: val_10       # 10% held-out validation subset carved from training partition
+  test: test        # Official released test partition
+download_url: https://nnnnerd.github.io/RGBTDronePerson/

@@ -1,0 +1,11 @@
+dataset: VTUAV-det
+root: data/VTUAV-det
+num_classes: 3
+names: [person, rider, vehicle]
+native_labels: AABB
+eval_box_format: AABB
+splits:
+  train: train_90   # 90% of 11,392 official training pairs
+  val: val_10       # 10% held-out validation subset
+  test: test        # Official 5,378-pair test partition
+download_url: https://nnnnerd.github.io/RGBTDronePerson/

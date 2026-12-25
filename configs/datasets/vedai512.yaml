@@ -1,0 +1,13 @@
+dataset: VEDAI-512
+root: data/VEDAI-512
+num_classes: 9
+names: [car, pickup, camping_car, truck, other, tractor, boat, van, plane]
+native_labels: OBB
+eval_box_format: AABB
+layout: flat            # images_rgb/, images_ir/, labels/ without split sub-folders
+num_folds: 10
+fold_train_list: folds/fold{fold:02d}.txt
+fold_test_list: folds/fold{fold:02d}test.txt
+inner_val_ratio: 0.10   # validation subset carved from each fold's training list
+aggregation: unweighted_fold_mean
+download_url: https://downloads.greyc.fr/vedai/

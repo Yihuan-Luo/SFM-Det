@@ -170,3 +170,5 @@ pnnx*
 
 M3FD/
 runs/
+# Keep dataset configuration files
+!configs/datasets/

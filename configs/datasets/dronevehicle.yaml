@@ -1,0 +1,12 @@
+dataset: DroneVehicle
+root: data/DroneVehicle
+num_classes: 5
+names: [car, truck, bus, van, freight_car]
+native_labels: OBB
+eval_box_format: AABB
+border_crop_px: 100
+splits:
+  train: train
+  val: val          # Official 1,469-pair validation split for checkpoint selection
+  test: test        # Official 8,980-pair held-out test split
+download_url: https://github.com/VisDrone/DroneVehicle
