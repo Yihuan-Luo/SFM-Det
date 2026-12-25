@@ -37,7 +37,7 @@ SFM-RGBIR-Det/
 │   ├── datasets/                     # DroneVehicle, RGBTDronePerson, VEDAI-512, VTUAV-det
 │   └── models/                       # Full model, paired concat, RGB-only, and 12 ablation YAMLs
 ├── scripts/                          # Training, 3-seed ablations, evaluation, perturbations, day/night, latency
-├── results/                          # Tabulated benchmark summary CSVs (live training logs are written to runs/)
+├── results/                          # Benchmark result tables
 └── tests/                            # Unit and integration tests (pytest)
 ```
 
@@ -178,7 +178,7 @@ python scripts/benchmark_latency.py \
 
 ## Experimental Results Summary
 
-Tabulated benchmark summary CSVs are provided in `results/` (live training and evaluation runs write checkpoints and logs to `runs/`):
+Benchmark results across the four aerial RGB–infrared datasets:
 
 | Method | DroneVehicle AP50 | RGBTDronePerson AP50 | VEDAI-512 AP50 (10-fold) | VTUAV-det AP50 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -188,8 +188,6 @@ Tabulated benchmark summary CSVs are provided in `results/` (live training and e
 | YOLOv13-L (paired concat) | 78.5 | 41.8 | 76.4 | 70.2 |
 | QFDet* (retrained, unified evaluator) | – | 46.5 | – | 75.1 |
 | **SFM-RGBIR-Det (Full)** | **84.4** | **50.3** | **82.1** | **75.7** |
-
-See `results/` for complete multi-seed summary tables, per-fold VEDAI-512 tables, RGBTDronePerson 10-threshold AP-vs-IoU curves, DCT basis & margin sweeps, daytime/nighttime gate-flooring controls, sensor perturbations, and FP16 latency profiles.
 
 ---
 
