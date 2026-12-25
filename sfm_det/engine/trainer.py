@@ -40,7 +40,7 @@ class SFMTrainer:
             ],
             weight_decay=cfg.train.weight_decay,
         )
-        self.scaler = torch.amp.GradScaler("cuda", enabled=(cfg.train.amp_fp16 and self.device.type == "cuda"))
+        self.scaler = torch.cuda.amp.GradScaler(enabled=(cfg.train.amp_fp16 and self.device.type == "cuda"))
 
     def _lr_multiplier(self, epoch: int) -> float:
         warmup = self.cfg.train.warmup_epochs
@@ -71,7 +71,7 @@ class SFMTrainer:
             ]
 
             self.optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda", enabled=(self.cfg.train.amp_fp16 and self.device.type == "cuda")):
+            with torch.cuda.amp.autocast(enabled=(self.cfg.train.amp_fp16 and self.device.type == "cuda")):
                 outputs = self.model(img_rgb, img_ir, v_ir=1)
                 loss_dict = self.criterion(outputs, gpu_targets, epoch=epoch)
                 loss = loss_dict["loss_total"]

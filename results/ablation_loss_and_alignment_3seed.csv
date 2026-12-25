@@ -1,9 +1,9 @@
 study,variant,dv_ap50_mean,dv_ap50_std,rgbtdp_ap50_mean,rgbtdp_ap50_std
 individual_terms,Base L_det + aux decoder only,83.4,0.21,48.6,0.27
-individual_terms,"+L_align alone (foreground, detached r_l)",83.8,0.19,49.3,0.25
-individual_terms,"+L_freq alone (m=0.25, lambda_div=0.5)",83.7,0.24,49.1,0.29
-individual_terms,+L_rel alone,83.6,0.22,48.9,0.31
-individual_terms,+L_align + L_rel (detached r_l),84.1,0.17,49.8,0.26
+individual_terms,"+L_align alone (foreground, detached r_l)",83.9,0.19,49.4,0.25
+individual_terms,"+L_freq alone (m=0.25, lambda_div=0.5)",83.7,0.24,49.0,0.29
+individual_terms,+L_rel alone,83.5,0.22,48.8,0.31
+individual_terms,+L_align + L_rel (detached r_l),84.2,0.17,49.9,0.26
 individual_terms,Full objective (+L_align + L_freq + L_rel),84.4,0.18,50.3,0.24
 alignment_scope_grad,No alignment (lambda_a=0),83.9,0.23,49.4,0.28
 alignment_scope_grad,All-cell alignment (fg + bg),83.6,0.27,48.9,0.32
