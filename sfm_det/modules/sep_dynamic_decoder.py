@@ -131,9 +131,10 @@ class SepDynamicDecoder(nn.Module):
             nn.Sigmoid(),
         )
 
+        sep_ffn_dim = max(hidden_dim * 2, ffn_dim // 2)
         self.layers = nn.ModuleList(
             [
-                SepDynamicDecoderLayer(hidden_dim, num_heads, ffn_dim, window_size)
+                SepDynamicDecoderLayer(hidden_dim, num_heads, sep_ffn_dim, window_size)
                 for _ in range(num_layers)
             ]
         )

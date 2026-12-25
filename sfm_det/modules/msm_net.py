@@ -45,8 +45,11 @@ class MSMNet(nn.Module):
                 [SAMambaBlock(branch_ch, d_state=d_state) for _ in range(num_branches)]
             )
         elif variant == "single_scale":
-            self.single_dw = nn.Conv2d(channels, channels, 3, padding=1, groups=channels, bias=False)
-            self.single_ssm = SAMambaBlock(channels, d_state=d_state)
+            mid_ch = max(channels // 4, 64)
+            self.single_reduce = nn.Conv2d(channels, mid_ch, 1, bias=False)
+            self.single_dw = nn.Conv2d(mid_ch, mid_ch, 3, padding=1, groups=mid_ch, bias=False)
+            self.single_ssm = SAMambaBlock(mid_ch, d_state=d_state, mlp_ratio=1.0)
+            self.single_expand = nn.Conv2d(mid_ch, channels, 1, bias=False)
         elif variant == "dwconv":
             self.local_block = nn.Sequential(
                 nn.Conv2d(channels, channels, 5, padding=2, groups=channels, bias=False),
@@ -87,9 +90,9 @@ class MSMNet(nn.Module):
             branch_outs = []
             for k, (xk, scale) in enumerate(zip(chunks, self.scale_factors)):
                 if scale < 1.0:
-                    th = max(1, int(round(h * scale)))
-                    tw = max(1, int(round(w * scale)))
-                    sk = F.interpolate(xk, size=(th, tw), mode="bilinear", align_corners=False)
+                    th = max(1, int(h * scale))
+                    tw = max(1, int(w * scale))
+                    sk = F.adaptive_avg_pool2d(xk, (th, tw))
                 else:
                     sk = xk
                 vk = F.silu(self.branch_dw[k](sk))
@@ -99,8 +102,8 @@ class MSMNet(nn.Module):
                 branch_outs.append(zk)
             u = self.reassemble(torch.cat(branch_outs, dim=1))
         elif self.variant == "single_scale":
-            v = F.silu(self.single_dw(proj))
-            u = self.reassemble(self.single_ssm(v))
+            v = F.silu(self.single_dw(self.single_reduce(proj)))
+            u = self.reassemble(self.single_expand(self.single_ssm(v)))
         else:
             u = self.reassemble(self.local_block(proj))
 

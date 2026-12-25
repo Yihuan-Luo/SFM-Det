@@ -30,12 +30,19 @@ class DetectionLoss(nn.Module):
         self.lambda_giou = lambda_giou
         self.noobj_weight = noobj_weight
 
-    def _focal_loss(self, logits: torch.Tensor, target_onehot: torch.Tensor, num_boxes: float) -> torch.Tensor:
+    def _focal_loss(
+        self,
+        logits: torch.Tensor,
+        target_onehot: torch.Tensor,
+        matched_mask: torch.Tensor,
+        num_boxes: float,
+    ) -> torch.Tensor:
         probs = logits.sigmoid()
         ce = F.binary_cross_entropy_with_logits(logits, target_onehot, reduction="none")
         p_t = probs * target_onehot + (1.0 - probs) * (1.0 - target_onehot)
         alpha_t = self.focal_alpha * target_onehot + (1.0 - self.focal_alpha) * (1.0 - target_onehot)
-        loss = alpha_t * ((1.0 - p_t) ** self.focal_gamma) * ce
+        q_weight = torch.where(matched_mask.unsqueeze(-1), 1.0, self.noobj_weight)
+        loss = q_weight * alpha_t * ((1.0 - p_t) ** self.focal_gamma) * ce
         return loss.sum() / max(num_boxes, 1.0)
 
     def forward(
@@ -48,6 +55,7 @@ class DetectionLoss(nn.Module):
         bsz, num_q, num_cls = pred_logits.shape
         device = pred_logits.device
         target_onehot = torch.zeros((bsz, num_q, num_cls), device=device, dtype=pred_logits.dtype)
+        matched_mask = torch.zeros((bsz, num_q), device=device, dtype=torch.bool)
 
         matched_pred_boxes = []
         matched_tgt_boxes = []
@@ -58,11 +66,12 @@ class DetectionLoss(nn.Module):
             num_matched += int(src_idx.numel())
             labels = targets[b]["labels"][tgt_idx]
             target_onehot[b, src_idx, labels] = 1.0
+            matched_mask[b, src_idx] = True
             matched_pred_boxes.append(pred_boxes[b, src_idx])
             matched_tgt_boxes.append(targets[b]["boxes"][tgt_idx])
 
         num_boxes = float(max(num_matched, 1))
-        loss_cls = self._focal_loss(pred_logits, target_onehot, num_boxes)
+        loss_cls = self._focal_loss(pred_logits, target_onehot, matched_mask, num_boxes)
 
         if matched_pred_boxes:
             src_b = torch.cat(matched_pred_boxes, dim=0)

@@ -20,7 +20,7 @@ class BackboneConfig:
     pretrained: bool = True
     pretrained_path: Optional[str] = None
     ir_init_from_rgb_mean: bool = True
-    out_channels: Tuple[int, int, int] = (128, 256, 512)
+    out_channels: Tuple[int, int, int] = (256, 512, 1024)
     proj_dim: int = 256
     strides: Tuple[int, int, int] = (8, 16, 32)
     rgb_only: bool = False

@@ -63,12 +63,14 @@ class MobileMambaStream(nn.Module):
     def __init__(
         self,
         in_channels: int = 3,
-        stage_channels: Tuple[int, int, int] = (128, 256, 512),
+        stage_channels: Tuple[int, int, int] = (256, 512, 1024),
+        stage_depths: Tuple[int, int, int] = (2, 4, 3),
         proj_dim: int = 256,
         d_state: int = 16,
     ) -> None:
         super().__init__()
         c3, c4, c5 = stage_channels
+        d3, d4, d5 = stage_depths
         self.stem = nn.Sequential(
             nn.Conv2d(in_channels, 64, kernel_size=3, stride=2, padding=1, bias=False),
             nn.BatchNorm2d(64),
@@ -77,9 +79,9 @@ class MobileMambaStream(nn.Module):
             nn.BatchNorm2d(64),
             nn.SiLU(inplace=True),
         )
-        self.stage3 = MobileMambaStage(64, c3, depth=2, stride=2, d_state=d_state)   # stride 8
-        self.stage4 = MobileMambaStage(c3, c4, depth=2, stride=2, d_state=d_state)   # stride 16
-        self.stage5 = MobileMambaStage(c4, c5, depth=2, stride=2, d_state=d_state)   # stride 32
+        self.stage3 = MobileMambaStage(64, c3, depth=d3, stride=2, d_state=d_state)   # stride 8
+        self.stage4 = MobileMambaStage(c3, c4, depth=d4, stride=2, d_state=d_state)   # stride 16
+        self.stage5 = MobileMambaStage(c4, c5, depth=d5, stride=2, d_state=d_state)   # stride 32
 
         self.proj3 = nn.Sequential(nn.Conv2d(c3, proj_dim, 1, bias=False), nn.BatchNorm2d(proj_dim))
         self.proj4 = nn.Sequential(nn.Conv2d(c4, proj_dim, 1, bias=False), nn.BatchNorm2d(proj_dim))
@@ -114,7 +116,7 @@ class DualMobileMambaBackbone(nn.Module):
 
     def __init__(
         self,
-        stage_channels: Tuple[int, int, int] = (128, 256, 512),
+        stage_channels: Tuple[int, int, int] = (256, 512, 1024),
         proj_dim: int = 256,
         ir_init_from_rgb_mean: bool = True,
         pretrained_path: Optional[str | Path] = None,
