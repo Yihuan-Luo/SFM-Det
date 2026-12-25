@@ -1,9 +1,0 @@
-dataset,method,ap50_95,ap50,ap75,ar100
-DroneVehicle,Paired RT-DETR + Concat,45.2,76.2,47.8,55.4
-DroneVehicle,Proposed paired detector,53.1,84.4,57.0,63.6
-RGBTDronePerson,Paired RT-DETR + Concat,22.4,39.1,18.0,49.0
-RGBTDronePerson,Proposed paired detector,30.2,50.3,25.5,60.1
-VEDAI-512,Paired RT-DETR + Concat,46.9,75.0,50.3,54.9
-VEDAI-512,Proposed paired detector,53.7,82.1,57.5,62.6
-VTUAV-det,Paired RT-DETR + Concat,31.1,68.4,25.0,52.3
-VTUAV-det,Proposed paired detector,38.6,75.7,32.9,60.0

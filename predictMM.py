@@ -4,12 +4,12 @@
 
 from doctest import debug
 from ultralytics import YOLOMM
-# model = YOLOMM('/home/zhizi/work/multimodel/ultralyticmm/ultralyticsmm/ResTest/YOLOMM-LST/weights/best.pt')
+# model = YOLOMM('best.pt')
 model = YOLOMM('/mnt/SSD/work/multimodel/ultralyticmm/ultralyticsmm/ResTest/test-yolo26-mm-mid-MuSGD/weights/best.pt')
-# rgb = '/home/zhizi/work/multimodel/ultralyticmm/00002_rgb.png'
-# ir = '/home/zhizi/work/multimodel/ultralyticmm/00002_ir.png'
-rgb = '/home/zhizi/work/multimodel/ultralyticmm/ultralyticsmm/test_1.jpg'
-ir = '/home/zhizi/work/multimodel/ultralyticmm/ultralyticsmm/test_2.jpeg'
+# rgb = 'path/to/00002_rgb.png'
+# ir = 'path/to/00002_ir.png'
+rgb = 'path/to/test_1.jpg'
+ir = 'path/to/test_2.jpeg'
 # 测试双模态预测（新API - 显式rgb_source/x_source）
 print("=== 测试双模态预测 ===")
 model.predict(rgb_source=rgb,

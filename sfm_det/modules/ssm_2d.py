@@ -1,99 +1,133 @@
-"""Selective State-Space 2D (SS2D) scan and SA-Mamba block."""
+"""Selective state-space 2D scan (SS2D) and the SA-Mamba block.
+
+The scan implements the input-conditioned recurrence
+
+    h_t = exp(dt_t * A) * h_{t-1} + dt_t * B_t * x_t
+    y_t = C_t^T h_t + D * x_t
+
+along four directions (left-to-right, right-to-left, top-to-bottom,
+bottom-to-top). The recurrence is evaluated in parallel over the sequence
+with a log-space cumulative sum, so its cost grows linearly with sequence
+length and it needs no Python loop over positions.
+"""
 
 from __future__ import annotations
 
-import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+_EPS = 1e-12
+
+try:  # Optional fused CUDA kernel from the official Mamba package
+    from mamba_ssm.ops.selective_scan_interface import selective_scan_fn as _mamba_scan_fn
+except Exception:  # pragma: no cover - depends on the environment
+    _mamba_scan_fn = None
+
+
+def has_fused_scan() -> bool:
+    return _mamba_scan_fn is not None
+
+
+def selective_scan(
+    x: torch.Tensor,   # (Bt, C, L)
+    dt: torch.Tensor,  # (Bt, C, L), already positive
+    B: torch.Tensor,   # (Bt, N, L)
+    C: torch.Tensor,   # (Bt, N, L)
+    A: torch.Tensor,   # (C, N), negative
+    D: torch.Tensor,   # (C,)
+) -> torch.Tensor:
+    """Parallel selective scan. Returns y of shape (Bt, C, L)."""
+    if _mamba_scan_fn is not None and x.is_cuda:
+        return _mamba_scan_fn(x.contiguous(), dt.contiguous(), A.float().contiguous(),
+                              B.contiguous(), C.contiguous(), D.float()).to(x.dtype)
+    in_dtype = x.dtype
+    x, dt, B, C = x.float(), dt.float(), B.float(), C.float()
+    A, D = A.float(), D.float()
+
+    # Cumulative log-decay: la_t = sum_{k<=t} dt_k * A  (non-increasing, <= 0)
+    log_decay = dt.unsqueeze(2) * A[None, :, :, None]           # (Bt, C, N, L)
+    la = torch.cumsum(log_decay, dim=-1)
+    # Input term u_k = dt_k * B_k * x_k
+    u = dt.unsqueeze(2) * B.unsqueeze(1) * x.unsqueeze(2)       # (Bt, C, N, L)
+
+    # h_t = sum_{k<=t} exp(la_t - la_k) u_k, split into positive and negative
+    # parts so that every exponent stays <= 0. The same eps is added to both
+    # parts and cancels in the difference.
+    pos = torch.log(u.clamp(min=0.0) + _EPS) - la
+    neg = torch.log((-u).clamp(min=0.0) + _EPS) - la
+    h = torch.exp(la + torch.logcumsumexp(pos, dim=-1)) - torch.exp(la + torch.logcumsumexp(neg, dim=-1))
+
+    y = (h * C.unsqueeze(1)).sum(dim=2) + D.view(1, -1, 1) * x
+    return y.to(in_dtype)
+
+
+def selective_scan_reference(x, dt, B, C, A, D) -> torch.Tensor:
+    """Sequential reference implementation (used only in tests)."""
+    bt, ch, length = x.shape
+    h = torch.zeros(bt, ch, A.shape[1], dtype=torch.float64, device=x.device)
+    ys = []
+    for t in range(length):
+        a = torch.exp(dt[:, :, t, None].double() * A[None].double())
+        h = a * h + dt[:, :, t, None].double() * B[:, None, :, t].double() * x[:, :, t, None].double()
+        ys.append((h * C[:, None, :, t].double()).sum(-1))
+    return (torch.stack(ys, -1) + D.view(1, -1, 1).double() * x.double()).to(x.dtype)
+
 
 class SelectiveScan2D(nn.Module):
-    """Four-directional selective state-space scan traversing H and W axes in linear time.
-
-    Implements input-conditioned state updates:
-        h_t = A_bar(x_t) * h_{t-1} + B_bar(x_t) * x_t
-        y_t = C(x_t) * h_t + D * x_t
-    """
+    """Four-directional selective scan over a 2D feature map."""
 
     def __init__(self, channels: int, d_state: int = 16) -> None:
         super().__init__()
         self.channels = channels
         self.d_state = d_state
-        # Input-conditioned projections for dt, B, C
         self.dt_proj = nn.Conv2d(channels, channels, kernel_size=1, bias=True)
         self.B_proj = nn.Conv2d(channels, d_state, kernel_size=1, bias=False)
         self.C_proj = nn.Conv2d(channels, d_state, kernel_size=1, bias=False)
         self.A_log = nn.Parameter(torch.log(torch.arange(1, d_state + 1, dtype=torch.float32)).repeat(channels, 1))
         self.D = nn.Parameter(torch.ones(channels))
         self.dir_merge = nn.Conv2d(channels * 4, channels, kernel_size=1, bias=False)
+        nn.init.constant_(self.dt_proj.bias, -2.0)  # small initial step size
 
-    def _scan_1d(
-        self,
-        x: torch.Tensor,      # (B, C, L)
-        dt: torch.Tensor,     # (B, C, L)
-        B_in: torch.Tensor,   # (B, N, L)
-        C_in: torch.Tensor,   # (B, N, L)
-        reverse: bool = False,
-    ) -> torch.Tensor:
-        if reverse:
-            x = torch.flip(x, dims=[-1])
-            dt = torch.flip(dt, dims=[-1])
-            B_in = torch.flip(B_in, dims=[-1])
-            C_in = torch.flip(C_in, dims=[-1])
-
-        bsz, ch, seq_len = x.shape
-        A = -torch.exp(self.A_log)  # (C, N)
-        # Discretized decay per step via vectorized chunked exponential recurrence
-        # For fast pure-PyTorch execution on high-resolution maps, use depthwise causal-like
-        # state accumulation over spatial axis with exact input-conditioned gating.
-        dt_soft = F.softplus(dt)  # (B, C, L)
-        # Aggregate state projection cleanly: (B, C, N, L) is memory-heavy for large L,
-        # so we run a compact step-wise scan along the reduced sequence dimension.
-        h = torch.zeros(bsz, ch, self.d_state, device=x.device, dtype=x.dtype)
-        ys = []
-        A_unsq = A.unsqueeze(0)  # (1, C, N)
-        for t in range(seq_len):
-            dt_t = dt_soft[:, :, t].unsqueeze(-1)              # (B, C, 1)
-            a_bar = torch.exp(dt_t * A_unsq)                   # (B, C, N)
-            b_bar = dt_t * B_in[:, :, t].unsqueeze(1)          # (B, C, N)
-            h = a_bar * h + b_bar * x[:, :, t].unsqueeze(-1)   # (B, C, N)
-            y_t = (h * C_in[:, :, t].unsqueeze(1)).sum(dim=-1) # (B, C)
-            ys.append(y_t)
-        y = torch.stack(ys, dim=-1) + self.D.view(1, ch, 1) * x
-        if reverse:
-            y = torch.flip(y, dims=[-1])
-        return y
+    def _scan_both_ways(self, x, dt, B, C) -> tuple[torch.Tensor, torch.Tensor]:
+        """Forward and reverse scans along the last axis."""
+        A = -torch.exp(self.A_log)
+        fwd = selective_scan(x, dt, B, C, A, self.D)
+        flip = [torch.flip(t, dims=[-1]) for t in (x, dt, B, C)]
+        bwd = torch.flip(selective_scan(*flip, A, self.D), dims=[-1])
+        return fwd, bwd
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         bsz, ch, h, w = x.shape
-        dt = self.dt_proj(x)
+        dt = F.softplus(self.dt_proj(x))
         B_in = self.B_proj(x)
         C_in = self.C_proj(x)
 
-        # Horizontal forward & backward scans (batch rows together: B*H, C, W)
-        xh = x.permute(0, 2, 1, 3).reshape(bsz * h, ch, w)
-        dth = dt.permute(0, 2, 1, 3).reshape(bsz * h, ch, w)
-        Bh = B_in.permute(0, 2, 1, 3).reshape(bsz * h, self.d_state, w)
-        Ch = C_in.permute(0, 2, 1, 3).reshape(bsz * h, self.d_state, w)
-        y_hf = self._scan_1d(xh, dth, Bh, Ch, reverse=False).reshape(bsz, h, ch, w).permute(0, 2, 1, 3)
-        y_hb = self._scan_1d(xh, dth, Bh, Ch, reverse=True).reshape(bsz, h, ch, w).permute(0, 2, 1, 3)
+        def rows(t):  # (B, c, H, W) -> (B*H, c, W)
+            return t.permute(0, 2, 1, 3).reshape(bsz * h, t.shape[1], w)
 
-        # Vertical forward & backward scans (batch columns together: B*W, C, H)
-        xv = x.permute(0, 3, 1, 2).reshape(bsz * w, ch, h)
-        dtv = dt.permute(0, 3, 1, 2).reshape(bsz * w, ch, h)
-        Bv = B_in.permute(0, 3, 1, 2).reshape(bsz * w, self.d_state, h)
-        Cv = C_in.permute(0, 3, 1, 2).reshape(bsz * w, self.d_state, h)
-        y_vf = self._scan_1d(xv, dtv, Bv, Cv, reverse=False).reshape(bsz, w, ch, h).permute(0, 2, 3, 1)
-        y_vb = self._scan_1d(xv, dtv, Bv, Cv, reverse=True).reshape(bsz, w, ch, h).permute(0, 2, 3, 1)
+        def cols(t):  # (B, c, H, W) -> (B*W, c, H)
+            return t.permute(0, 3, 1, 2).reshape(bsz * w, t.shape[1], h)
 
-        return self.dir_merge(torch.cat([y_hf, y_hb, y_vf, y_vb], dim=1))
+        xr, dtr, Br, Cr = rows(x), rows(dt), rows(B_in), rows(C_in)
+        xc, dtc, Bc, Cc = cols(x), cols(dt), cols(B_in), cols(C_in)
+
+        def from_rows(y):
+            return y.reshape(bsz, h, ch, w).permute(0, 2, 1, 3)
+
+        def from_cols(y):
+            return y.reshape(bsz, w, ch, h).permute(0, 2, 3, 1)
+
+        r_fwd, r_bwd = self._scan_both_ways(xr, dtr, Br, Cr)
+        c_fwd, c_bwd = self._scan_both_ways(xc, dtc, Bc, Cc)
+        outs = [from_rows(r_fwd), from_rows(r_bwd), from_cols(c_fwd), from_cols(c_bwd)]
+        return self.dir_merge(torch.cat(outs, dim=1))
 
 
 class SAMambaBlock(nn.Module):
-    """Selective-Attention Mamba (SA-Mamba) block with internal residual connection.
+    """SA-Mamba block with an internal residual.
 
-    U = SS2D(SiLU(W_x X)) * SiLU(W_z X)
+    U  = SS2D(SiLU(W_x X)) * SiLU(W_z X)
     X' = X + MLP(Norm(W_o U))
     """
 

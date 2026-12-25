@@ -1,5 +1,0 @@
-detector,params_m,gflops,backbone_ms,encoder_fusion_ms,decoder_ms,decoder_eager_ms,median_ms,median_std_ms,p90_ms
-RT-DETR-R18 (RGB),20.1,46.8,7.1,4.4,3.0,3.0,15.7,0.12,17.2
-Paired RT-DETR + Concat,28.4,68.5,11.0,4.8,3.0,3.0,19.1,0.16,20.9
-Full encoder + RT-DETR decoder,35.5,84.2,11.0,7.9,3.0,3.0,22.2,0.14,24.5
-Full encoder + separable decoder,33.0,77.6,11.0,7.9,0.5,1.62,19.6,0.15,21.5

@@ -36,6 +36,7 @@ class SFMDetector(nn.Module):
                 stage_channels=cfg.backbone.out_channels,
                 proj_dim=c_dim,
                 ir_init_from_rgb_mean=cfg.backbone.ir_init_from_rgb_mean,
+                pretrained_path=cfg.backbone.pretrained_path,
             )
 
         # 2. MSM-Net per pyramid level

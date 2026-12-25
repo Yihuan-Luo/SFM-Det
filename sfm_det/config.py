@@ -17,7 +17,7 @@ class BackboneConfig:
     """Dual-stream or RGB-only backbone configuration."""
 
     arch: str = "mobile_mamba"  # "mobile_mamba" | "resnet18"
-    pretrained: bool = True
+    pretrained_path: Optional[str] = None  # optional single-stream checkpoint
     ir_init_from_rgb_mean: bool = True
     out_channels: Tuple[int, int, int] = (128, 256, 512)
     proj_dim: int = 256
@@ -132,9 +132,10 @@ class TrainConfig:
     scale_jitter: Tuple[float, float] = (0.8, 1.2)
     rgb_photometric_jitter: bool = True
     modality_dropout: float = 0.0
-    seeds: Tuple[int, ...] = (42, 123, 3407)
+    seeds: Tuple[int, ...] = (42,)
     val_metric: str = "AP50:95"
     amp_fp16: bool = True
+    grad_clip: float = 0.1
 
 
 @dataclass
@@ -183,3 +184,15 @@ class SFMConfig:
     def to_dict(self) -> Dict[str, Any]:
         from dataclasses import asdict
         return asdict(self)
+
+    def apply_overrides(self, overrides: List[str]) -> None:
+        """Apply command-line overrides such as ``faca.num_dct_bases=5``."""
+        for item in overrides or []:
+            key, value = item.split("=", 1)
+            section, field_name = key.split(".", 1)
+            target = getattr(self, section)
+            current = getattr(target, field_name)
+            parsed: Any = yaml.safe_load(value)
+            if isinstance(current, tuple) and isinstance(parsed, list):
+                parsed = tuple(parsed)
+            setattr(target, field_name, parsed)

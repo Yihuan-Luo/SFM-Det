@@ -2,8 +2,8 @@
 #我的这些参数方法是可以调整，请你根据你的项目调试
 from ultralytics import YOLOMM
 
-model = YOLOMM('/home/zhizi/work/multimodel/ultralyticmm/ultralyticsmm/ResTest/YOLOMM/weights/best.pt')
-model.cocoval(data='/home/zhizi/work/multimodel/ultralyticmm/data.yaml',
+model = YOLOMM('best.pt')
+model.cocoval(data='data.yaml',
           split='test',device='1',half=True,
         #   modality='x',
           project='ResTest',

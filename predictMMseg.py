@@ -5,9 +5,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from ultralytics import YOLOMM
 
 # 使用可用的YOLOMM权重
-model = YOLOMM('/home/zhizi/work/multimodel/ultralyticmm/ultralyticsmm/ResTest/test/YOLOMM_seg13/weights/best.pt')
-rgb_img = '/home/zhizi/work/multimodel/ultralyticmm/00002_rgb.png'
-x_img = '/home/zhizi/work/multimodel/ultralyticmm/00002_ir.png'
+model = YOLOMM('best.pt')
+rgb_img = 'path/to/00002_rgb.png'
+x_img = 'path/to/00002_ir.png'
 # 测试双模态预测
 print("=== 测试双模态预测 ===")
 model.predict([rgb_img,

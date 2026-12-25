@@ -1,7 +1,7 @@
 from ultralytics import RTDETRMM
 
-model = RTDETRMM('/home/zhizi/work/multimodel/ultralyticmm/ultralyticsmm/ResTest/RTDETR-mid/weights/best.pt')
-model.cocoval(data='/home/zhizi/work/multimodel/ultralyticmm/data.yaml',
+model = RTDETRMM('best.pt')
+model.cocoval(data='data.yaml',
           split='val',device='0',half=True,
         #   modality='x',
           project='ResTest',

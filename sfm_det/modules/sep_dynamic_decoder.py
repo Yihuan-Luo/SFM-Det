@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import math
 from typing import Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+
+_PRIOR_BIAS = -math.log((1.0 - 0.01) / 0.01)  # focal-loss prior: initial foreground probability 0.01
+
+
+def _init_cls_heads(*heads: nn.Module) -> None:
+    for head in heads:
+        for m in head.modules() if not isinstance(head, nn.Linear) else [head]:
+            if isinstance(m, nn.Linear):
+                nn.init.constant_(m.bias, _PRIOR_BIAS)
 
 
 def _inverse_sigmoid(x: torch.Tensor, eps: float = 1e-5) -> torch.Tensor:
@@ -144,6 +155,7 @@ class SepDynamicDecoder(nn.Module):
                 for _ in range(num_layers)
             ]
         )
+        _init_cls_heads(self.enc_score_head, *self.cls_heads)
 
     def _select_top_queries(self, pyramid: List[torch.Tensor]) -> Tuple[torch.Tensor, torch.Tensor]:
         tokens = torch.cat([f.flatten(2).transpose(1, 2) for f in pyramid], dim=1)  # (B, S, C)
@@ -229,6 +241,7 @@ class RTDETRDeformableDecoder(nn.Module):
                 for _ in range(num_layers)
             ]
         )
+        _init_cls_heads(self.enc_score_head, *self.cls_heads)
 
     def forward(self, pyramid_dict: Dict[int, torch.Tensor]) -> Dict[str, object]:
         pyramid = [pyramid_dict[3], pyramid_dict[4], pyramid_dict[5]]

@@ -15,7 +15,7 @@ if __name__ == "__main__":
         num_workers=0,
     )
 
-    stats = gen.run('/home/zhizi/work/multimodel/ultralyticmm/datasets/rgbt_tiny_yolo/dataset.yaml')
+    stats = gen.run('dataset.yaml')
     print(f"生成完成: 成功 {stats.success}/{stats.total}, 失败 {stats.failed}")
     if stats.failures:
         print("失败列表:")

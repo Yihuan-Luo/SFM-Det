@@ -1,3 +1,0 @@
-method,dv_ap_s,dv_ap_m,dv_ap_l,rgbtdp_ap_tiny,rgbtdp_ap_small,rgbtdp_ap_medium
-Paired RT-DETR + Concat,31.4,48.6,58.2,29.6,45.8,57.4
-Proposed paired detector,41.8,56.3,63.1,43.2,55.9,62.8

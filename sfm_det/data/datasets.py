@@ -13,13 +13,16 @@ from sfm_det.data.transforms import PairedAerialTransform
 
 
 class PairedRGBIRDataset(Dataset):
-    """Generic YOLO-format paired RGB + Infrared aerial detection dataset.
+    """Generic YOLO-format paired RGB + infrared aerial detection dataset.
 
-    Expected directory layout:
+    Expected directory layout (``split`` may be empty for flat layouts such as VEDAI):
       root/
         images_rgb/<split>/*.jpg|png
         images_ir/<split>/*.jpg|png
         labels/<split>/*.txt   (class cx cy w h in [0, 1])
+
+    ``ids`` optionally restricts the dataset to a list of image stems, which is
+    how the predefined VEDAI folds are selected.
     """
 
     def __init__(
@@ -28,6 +31,7 @@ class PairedRGBIRDataset(Dataset):
         split: str = "train",
         transform: Optional[PairedAerialTransform] = None,
         illumination_map: Optional[Dict[str, str]] = None,
+        ids: Optional[List[str]] = None,
     ) -> None:
         self.root = Path(root)
         self.split = split
@@ -41,6 +45,9 @@ class PairedRGBIRDataset(Dataset):
         self.rgb_files = sorted(
             [p for p in self.rgb_dir.iterdir() if p.suffix.lower() in exts]
         ) if self.rgb_dir.exists() else []
+        if ids is not None:
+            keep = set(ids)
+            self.rgb_files = [p for p in self.rgb_files if p.stem in keep]
 
     def __len__(self) -> int:
         return len(self.rgb_files)

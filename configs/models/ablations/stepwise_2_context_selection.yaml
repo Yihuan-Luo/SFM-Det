@@ -1,7 +1,8 @@
-name: msm_only
+﻿# Ablation config stepwise_2_context_selection.
+name: stepwise_2_context_selection
 backbone:
   arch: mobile_mamba
-  pretrained: true
+  pretrained_path: null
   ir_init_from_rgb_mean: true
   out_channels:
   - 128
@@ -25,8 +26,8 @@ msm:
   d_state: 16
   channels: 256
 faca:
-  enabled: false
-  fusion_mode: concat
+  enabled: true
+  fusion_mode: full
   descriptor_type: dct
   num_dct_bases: 9
   dct_low_freqs:
@@ -110,7 +111,7 @@ train:
   modality_dropout: 0.0
   seeds:
   - 42
-  - 123
-  - 3407
   val_metric: AP50:95
   amp_fp16: true
+  grad_clip: 0.1
+

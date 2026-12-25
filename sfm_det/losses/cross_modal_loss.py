@@ -124,9 +124,12 @@ class CrossModalLosses(nn.Module):
             cos_sim = (v_norm * t_norm).sum(dim=1, keepdim=True)  # (B, 1, H, W) in [-1, 1]
             r_l = aux["r_l"]
 
-            # L_rel: BCE between r_l and detached local agreement target in [0, 1]
+            # L_rel: BCE between r_l and detached local agreement target in [0, 1].
+            # Computed in float32 outside autocast (BCE on probabilities is not autocast-safe).
             agree_target = ((cos_sim.detach() + 1.0) * 0.5).clamp(0.0, 1.0)
-            rel_losses.append(F.binary_cross_entropy(r_l.clamp(1e-6, 1.0 - 1e-6), agree_target))
+            with torch.autocast(device_type=r_l.device.type, enabled=False):
+                rel_losses.append(F.binary_cross_entropy(
+                    r_l.float().clamp(1e-6, 1.0 - 1e-6), agree_target.float()))
 
             # L_align over U_l
             if self.align_scope != "none":

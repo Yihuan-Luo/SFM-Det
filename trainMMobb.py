@@ -7,7 +7,7 @@ if __name__ == '__main__':
     # 可根据需要替换为你自己的多模态 OBB 配置/权重
     model = YOLOMM('yolo11n-mm-obb.yaml')
     model.train(
-        data='/home/zhizi/work/multimodel/ultralyticmm/datasets/obb/obb.yaml',
+        data='obb.yaml',
         epochs=20,
         batch=16,
         # modality='X',  # 模态消融参数 非必要不得开启

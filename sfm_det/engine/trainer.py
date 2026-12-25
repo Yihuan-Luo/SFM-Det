@@ -78,7 +78,7 @@ class SFMTrainer:
 
             self.scaler.scale(loss).backward()
             self.scaler.unscale_(self.optimizer)
-            torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=0.1)
+            torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=self.cfg.train.grad_clip)
             self.scaler.step(self.optimizer)
             self.scaler.update()
 

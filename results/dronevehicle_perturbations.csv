@@ -1,5 +1,0 @@
-model,clean,rgb_dimming,ir_noise,ir_shift_2,ir_shift_4,shuffled_ir,ir_absent_zero,ir_absent_flag
-RGB-only RT-DETR,75.1,58.3,75.1,75.1,75.1,75.1,75.1,
-Paired RT-DETR + Concat,76.2,64.0,62.3,68.1,60.4,63.5,69.3,
-MSM + spatial fusion,82.2,72.0,70.4,76.5,68.6,66.1,74.1,
-Full proposed model,84.4,78.6,76.3,80.1,74.8,67.0,76.6,77.9

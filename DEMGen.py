@@ -33,7 +33,7 @@ if __name__ == "__main__":
         use_scharr=False,
     )
 
-    stats = gen.run("/home/zhizi/work/multimodel/ultralyticmm/datasets/tree/data.yaml")
+    stats = gen.run("data.yaml")
     print(f"生成完成: 成功 {stats.success}/{stats.total}, 失败 {stats.failed}")
     if stats.failures:
         print("失败列表:")

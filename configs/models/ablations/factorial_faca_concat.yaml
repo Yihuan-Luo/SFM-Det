@@ -1,7 +1,8 @@
-name: align_uniform_weight
+﻿# Ablation config factorial_faca_concat.
+name: factorial_faca_concat
 backbone:
   arch: mobile_mamba
-  pretrained: true
+  pretrained_path: null
   ir_init_from_rgb_mean: true
   out_channels:
   - 128
@@ -25,8 +26,8 @@ msm:
   d_state: 16
   channels: 256
 faca:
-  enabled: true
-  fusion_mode: full
+  enabled: false
+  fusion_mode: concat
   descriptor_type: dct
   num_dct_bases: 9
   dct_low_freqs:
@@ -76,7 +77,7 @@ loss:
   enable_align: true
   align_scope: foreground
   detach_reliability: true
-  uniform_align_weight: true
+  uniform_align_weight: false
   lambda_align_max: 0.5
   align_warmup_epochs: 5
   align_ramp_end_epoch: 15
@@ -110,7 +111,7 @@ train:
   modality_dropout: 0.0
   seeds:
   - 42
-  - 123
-  - 3407
   val_metric: AP50:95
   amp_fp16: true
+  grad_clip: 0.1
+
